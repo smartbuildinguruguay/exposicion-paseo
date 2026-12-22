@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Paseo de la exposición</title>
-<meta name="claude:search" content="Visor 3D interactivo de una sala de exposición de 8,64 por 7,5 metros con techo de cerchas de madera. Permite recorrer la sala, hacer un paseo guiado obra por obra, y mover cuadros, fotografías, pantallas, paneles y proyectores desde el 3D o desde una planta vinculada. También llamado galería virtual, maqueta de muestra o plano de montaje.">
+<meta name="claude:search" content="Visor 3D interactivo de una sala de exposición de 8,64 por 7,5 metros con techo de cerchas de madera. Permite recorrer la sala, hacer un paseo guiado obra por obra, y mover cuadros, fotografías, una instalación de piso, pantallas, paneles y proyectores desde el 3D o desde una planta vinculada. También llamado galería virtual, maqueta de muestra o plano de montaje.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
@@ -108,7 +108,7 @@ const BASE=[
  {id:'ale1',tipo:'proyeccion',artista:'Ale',titulo:'Flamenco',x:7.15,z:.5,y:1.1,rot:-52,w:.6,h:.9,d:.01,tul:true,src:'obras/ale1.jpg',montaje:'libre',orden:5},
  {id:'ale2',tipo:'proyeccion',artista:'Ale',titulo:'Ñandú',x:6.4,z:.38,y:1.1,rot:-20,w:.6,h:.9,d:.01,tul:true,src:'obras/ale2.jpg',montaje:'libre',orden:4},
  {id:'ale3',tipo:'proyeccion',artista:'Ale',titulo:'Ñacurutú',x:7.05,z:1.6,y:1.1,rot:-90,w:.6,h:.9,d:.01,tul:true,src:'obras/ale3.jpg',montaje:'libre',orden:6},
- {id:'florluli',tipo:'cuadro',artista:'Flor y Luli',titulo:'Pintura apaisada',x:.024,z:4.49,y:1.2,rot:90,w:4,h:.7,d:.04,src:'obras/florluli-cuadro.jpg',montaje:'pared',orden:2},
+ {id:'florluli',tipo:'instalacion',artista:'Flor y Luli',titulo:'Instalación en el piso',x:1,z:4.88,y:0,rot:0,w:2,h:3,d:4,src:'obras/florluli.jpg',montaje:'libre',orden:2},
  {id:'teo',tipo:'cuadro',artista:'Teo',titulo:'Pintura',x:2.676,z:7.05,y:.95,rot:-90,w:1.5,h:1.1,d:.04,src:'obras/teo.jpg',montaje:'pared',orden:1},
  {id:'nati',tipo:'mosaico',artista:'Nati',titulo:'28 fotografías y mesada',x:7.486,z:4.35,y:.95,rot:-90,w:1.6,h:.98,d:.02,m:{c:7,f:4,pw:.099,ph:.107},mesada:.6,src:'obras/nati.jpg',montaje:'pared',orden:7},
  {id:'betina',tipo:'mosaico',artista:'Betina',titulo:'12 fotografías',x:7.481,z:7.2,y:.8,rot:-90,w:2.5,h:1.5,d:.03,m:{c:4,f:3,pw:.2388,ph:.3215},src:'obras/betina.jpg',montaje:'pared',orden:8},
@@ -142,7 +142,7 @@ async function volcar(){if(!db||!listo||volcando)return;volcando=true;st('Guarda
   await db.doc('items/'+id).set(cp(t||{id,deleted:true}))}st('Guardado')}
  catch(e){st('Tus cambios no se guardan: solo lectura');pend.clear()}volcando=false}
 async function conectar(){
- try{const s=JSON.parse(localStorage.getItem('paseo-exposicion-items')||'null');if(s&&!window.claude)s.forEach(t=>items.set(t.id,t))}catch{}
+ try{const s=JSON.parse(localStorage.getItem('paseo-exposicion-items')||'null');if(s&&!window.claude)s.filter(t=>t.src!=='obras/florluli-cuadro.jpg').forEach(t=>items.set(t.id,t))}catch{}
  if(!window.claude?.use){st('Cambios guardados en este navegador');return}
  claude.use('assets').then(a=>assets=a).catch(()=>{});
  try{db=await claude.use('db')}catch{}
