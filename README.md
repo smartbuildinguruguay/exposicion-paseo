@@ -1,0 +1,7 @@
+# Paseo de la exposición
+
+Visor 3D de una sala de 8,64 × 7,50 m con las obras de Ale, Betina, Cami, Flor y Luli, Nati y Teo. Se puede ver como maqueta, recorrer a pie o seguir el paseo guiado, y mover las obras desde el 3D o desde la planta.
+
+`paseo-exposicion.html` es la versión en un solo archivo: se descarga y se abre con doble clic, sin internet.
+
+Los cambios que haga cada visitante quedan solo en su navegador. Las obras pertenecen a sus autores.
