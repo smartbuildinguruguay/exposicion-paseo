@@ -4,4 +4,4 @@ Visor 3D de una sala de 8,64 × 7,50 m con las obras de Ale, Betina, Cami, Flor 
 
 `paseo-exposicion.html` es la versión en un solo archivo: se descarga y se abre con doble clic, sin internet.
 
-Los cambios que haga cada visitante quedan solo en su navegador. Las obras pertenecen a sus autores.
+Los cambios de cada visitante quedan guardados en su navegador. Puede guardar varias composiciones con nombre, volver a la inicial y copiar un link para mandar la suya. Las obras pertenecen a sus autores.

@@ -76,6 +76,20 @@ aside h2{font-size:19px;font-weight:500;margin:0;line-height:1.2}
 #ins .note{grid-column:1/-1;margin:0;font-size:15px;background:var(--field);padding:8px 11px;border-radius:4px}
 .pri{background:var(--y)!important;color:var(--wood)!important;border-color:var(--y)!important;font-weight:500}
 </style>
+<style>
+#comp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+#comp p{margin:3px 0 9px;color:var(--soft);font-size:15px}
+#comp form{display:flex;gap:6px;margin-bottom:8px}
+#comp input{flex:1;height:42px;padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--field);color:var(--ink);font-size:16px}
+#cl .li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#cl button{border:0;background:none;border-radius:0;min-height:44px;color:var(--soft);font-size:14px}
+#cl button:first-child{flex:1;text-align:left;padding-left:0;color:var(--ink);font-size:16px;overflow-wrap:anywhere}
+</style>
+<section id="comp"><h2>Tu composición</h2><p id="cinfo">Lo que muevas queda guardado y lo encontrás igual cuando vuelvas a abrir.</p>
+<div class="row" style="justify-content:flex-start;margin-bottom:8px"><button id="reset">Volver a la inicial</button><button id="clink">Copiar link de mi composición</button></div>
+<input id="curl" readonly hidden aria-label="Link de la composición" style="width:100%;margin-bottom:8px">
+<form id="cf"><input id="cn" maxlength="50" placeholder="Nombre, por ejemplo: Idea de Ale" aria-label="Nombre de la composición"><button class="pri">Guardar</button></form>
+<div id="cl"></div></section>
 <section id="sec"><div id="ins"></div></section>
 
 <style>
@@ -91,8 +105,7 @@ aside h2{font-size:19px;font-weight:500;margin:0;line-height:1.2}
 </style>
 <section id="list"><div class="row"><h2>Obras y montaje</h2></div>
 <div class="row" style="justify-content:flex-start;margin-top:8px"><button id="up" class="pri">Cargar obras</button><button data-add="cuadro">Cuadro</button><button data-add="proyeccion">Proyección</button><button data-add="pantalla">Pantalla</button><button data-add="escultura">Escultura</button><button data-add="panel">Panel</button><button data-add="proyector">Proyector</button></div>
-<div id="lis"></div>
-<p style="margin:14px 0 0"><button id="reset">Volver al montaje inicial</button></p></section>
+<div id="lis"></div></section>
 <input type="file" id="file" accept="image/*,video/mp4,video/webm" multiple hidden>
 <datalist id="arts"></datalist></aside>
 
@@ -139,20 +152,24 @@ function guardar(ids){ids.forEach(i=>pend.add(i));
  try{localStorage.setItem('paseo-exposicion-items',JSON.stringify([...items.values()]))}catch{}
  clearTimeout(tm);tm=setTimeout(volcar,500)}
 let volcando=false;
-async function volcar(){if(!db||!listo||volcando)return;volcando=true;st('Guardando…');
+let solo=false;const LOCAL='Guardado en este navegador';
+const lee=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},pone=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+function locales(){const s=lee('paseo-exposicion-items',null);if(!Array.isArray(s))return;s.filter(t=>t&&t.id&&t.src!=='obras/florluli-cuadro.jpg'&&!String(t.src||'').startsWith('sesion:')).forEach(t=>items.set(t.id,{...BASE.find(b=>b.id===t.id),...t}))}
+async function volcar(){if(!db||solo){st(LOCAL);return}if(!listo||volcando)return;volcando=true;st('Guardando…');
  try{while(pend.size){const id=[...pend][0];pend.delete(id);const t=items.get(id);
   await db.doc('items/'+id).set(cp(t||{id,deleted:true}))}st('Guardado')}
- catch(e){st('Tus cambios no se guardan: solo lectura');pend.clear()}volcando=false}
+ catch(e){if(/permission|denied|forbidden|unauth/i.test((e.code||'')+' '+e.message)){solo=true;pone('paseo-solo',1);st(LOCAL)}else st('No se pudo guardar en línea; quedó en este navegador');pend.clear()}volcando=false}
 async function conectar(){
- try{const s=JSON.parse(localStorage.getItem('paseo-exposicion-items')||'null');if(s&&!window.claude)s.filter(t=>t.src!=='obras/florluli-cuadro.jpg').forEach(t=>items.set(t.id,{...BASE.find(b=>b.id===t.id),...t}))}catch{}
- if(!window.claude?.use){st('Cambios guardados en este navegador');return}
+ if(!window.claude?.use){locales();recibir();st(LOCAL);comps();return}
  claude.use('assets').then(a=>assets=a).catch(()=>{});
  try{db=await claude.use('db')}catch{}
- if(!db){st('Vista sin guardado');return}
+ if(!db){locales();st(LOCAL);comps();return}
+ solo=!!lee('paseo-solo',0);
+ db.collection('composiciones').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;nube=s.docs.map(d=>({...cp(d.data()),id:d.id}));comps()},()=>{});
  db.collection('items').onSnapshot(s=>{
   if(s.metadata?.fromCache&&!listo&&!s.docs.length)return;
-  const ini=!listo;s.docs.forEach(d=>{const v=d.data();if(ini)pend.delete(d.id);if(pend.has(d.id)||arr?.id===d.id)return;items.set(d.id,{...cp(v),id:d.id})});
-  listo=true;if(ini){st('Guardado');if(pend.size)volcar()}todo()},()=>st('No se pudo leer lo guardado'))}
+  const ini=!listo;if(solo&&!ini)return;s.docs.forEach(d=>{const v=d.data();if(ini)pend.delete(d.id);if(pend.has(d.id)||arr?.id===d.id)return;items.set(d.id,{...cp(v),id:d.id})});
+  listo=true;if(ini){if(solo){locales();st(LOCAL)}else{st('Guardado');if(pend.size)volcar()}}todo()},()=>{locales();solo=true;st(LOCAL);todo()})}
 
 // ---------- Deshacer
 const H=[],R=[];const foto=()=>JSON.stringify([...items.values()]);
@@ -379,7 +396,7 @@ function plano(){const tx=(x,y,s,o='')=>`<text x="${x}" y="${y}" font-size=".33"
  h+=`<path d="M${W/2} 0V1.9" stroke="var(--soft)" stroke-width=".02" stroke-dasharray=".12 .09"/><path d="M0 ${L}V0H${W}V${L}" fill="none" stroke="var(--ink)" stroke-width=".09"/><path d="M0 ${L}H${W}" stroke="#f5c518" stroke-width=".13"/>`;
  h+=tx(W/2,-.28,'7,50 m','text-anchor="middle"')+tx(0,0,'8,64 m',`transform="translate(8.12 ${L/2}) rotate(-90)" text-anchor="middle"`)+(croq?'':[0,1,2].map(i=>tx(0,0,'2,88',`transform="translate(-.24 ${i*BAY+1.44}) rotate(-90)" text-anchor="middle" fill-opacity=".7"`)).join(''))+tx(W/2,9.1,'Entrada','text-anchor="middle"');
  vis().filter(t=>t.tipo==='proyector').forEach(p=>{const a=lente(p);destinos(p).forEach(o=>{const e=eje(o.rot);h+=`<path d="M${a.x} ${a.z}L${o.x-e.ux*o.w/2} ${o.z-e.uz*o.w/2}L${o.x+e.ux*o.w/2} ${o.z+e.uz*o.w/2}Z" fill="#f5c518" opacity=".3" pointer-events="none"/>`})});
- const rot=new Set();todos().sort((a,b)=>(b.tipo==='instalacion')-(a.tipo==='instalacion')||esPanel(b)-esPanel(a)||(a.id===sel)-(b.id===sel)).forEach(t=>{const s=t.id===sel,d=Math.max(t.d,.1),c=esObra(t)?colArt(t):t.tipo==='proyector'?'#8a5a00':t.color==='#f4f1ec'?'#8d8078':t.color||'#8d8078';
+ const rot=new Set();todos().filter(t=>!t.oculto||BASE.some(b=>b.id===t.id)||t.id===sel).sort((a,b)=>(b.tipo==='instalacion')-(a.tipo==='instalacion')||esPanel(b)-esPanel(a)||(a.id===sel)-(b.id===sel)).forEach(t=>{const s=t.id===sel,d=Math.max(t.d,.1),c=esObra(t)?colArt(t):t.tipo==='proyector'?'#8a5a00':t.color==='#f4f1ec'?'#8d8078':t.color||'#8d8078';
   h+=`<g class="it" data-id="${esc(t.id)}" transform="translate(${t.x} ${t.z}) rotate(${-t.rot})"><rect x="${-t.w/2-.12}" y="${-d/2-.14}" width="${t.w+.24}" height="${d+.28}" fill="transparent" ${t.oculto?'pointer-events="none"':''}/>`+
   (t.oculto?`<rect x="${-t.w/2+.05}" y="${-d/2}" width="${t.w-.1}" height="${d}" fill="none" stroke="${c}" stroke-width=".03" stroke-dasharray=".16 .1"/>`:`<rect x="${-t.w/2}" y="${-d/2}" width="${t.w}" height="${d}" fill="${esc(c)}" ${t.tipo==='instalacion'?'fill-opacity=".3"':''} ${s?'stroke="var(--ink)" stroke-width=".05"':''}/>`)+
   (t.mesada&&!t.oculto?`<rect x="${-t.w/2}" y="${d/2}" width="${t.w}" height="${t.mesada}" fill="${esc(c)}" fill-opacity=".25" stroke="${esc(c)}" stroke-width=".025"/>`:'')+(!t.oculto&&!esPanel(t)?`<path d="M-.09 ${d/2+.04}h.18l-.09 .11z" fill="${esc(c)}"/>`:'')+(s&&t.montaje==='libre'?`<g class="gira" style="cursor:grab"><path d="M0 ${d/2}V.62" stroke="var(--ink)" stroke-width=".03"/><circle cy=".62" r=".15" fill="#f5c518" stroke="var(--ink)" stroke-width=".04"/></g>`:'')+`</g>`;
@@ -436,7 +453,41 @@ function lista(){const g={};obras().concat(todos().filter(t=>esObra(t)&&t.oculto
  $('lis').innerHTML=Object.entries(g).map(([a,l])=>l.length?`<h3>${esc(a)}</h3>`+l.map(t=>`<div class="li ${t.id===sel?'on':''} ${t.oculto?'off':''}"><button data-s="${esc(t.id)}">${esc(nombre(t))}</button><button data-o="${esc(t.id)}">${t.oculto?'Mostrar':'Ocultar'}</button></div>`).join(''):'').join('');
  $('arts').innerHTML=artistas().map(a=>`<option value="${esc(a)}">`).join('')}
 $('lis').onclick=e=>{const d=e.target.dataset;if(d.s)elegir(d.s);if(d.o){marca();const t=items.get(d.o);cambiar(d.o,{oculto:!t.oculto});todo()}};
-let rst;$('reset').onclick=e=>{if(!rst){e.target.textContent='Tocá otra vez para confirmar';rst=setTimeout(()=>{rst=0;e.target.textContent='Volver al montaje inicial'},3500);return}clearTimeout(rst);rst=0;e.target.textContent='Volver al montaje inicial';marca();BASE.forEach(b=>{const t=items.get(b.id)||{};items.set(b.id,{...t,...cp(b),deleted:false,titulo:t.titulo||b.titulo})});guardar(BASE.map(b=>b.id));todo()};
+// ---------- Composiciones: la inicial, las guardadas con nombre y las que llegan por link
+const PUB='https://smartbuildinguruguay.github.io/exposicion-paseo/',COPIA=['x','z','y','rot','w','h','d','lz','montaje','a'],r3=v=>typeof v==='number'?+v.toFixed(3):v;let nube=null;
+function inicial(){const n=new Map([...items].map(([k,t])=>[k,t.deleted?t:{...t,oculto:true}]));
+ BASE.forEach(b=>{const t=items.get(b.id)||{},o=cp(b);if(t.asset||temp.has(b.id+'|'+url(t)))for(const k of['asset','src','video','img','tul','prop','w','h'])o[k]=t[k];if(t.titulo)o.titulo=t.titulo;if(t.artista)o.artista=t.artista;if(!o.oculto)o.oculto=false;n.set(b.id,o)});return n}
+const saca=()=>({v:1,l:amb,g:+$('geni').value,i:todos().map(t=>{const o={id:t.id,o:t.oculto?1:0};for(const k of COPIA)if(t[k]!==undefined)o[k]=r3(t[k]);if(!BASE.some(b=>b.id===t.id))Object.assign(o,{n:1,tipo:t.tipo,titulo:t.titulo,artista:t.artista,color:t.color,orden:t.orden,asset:t.asset,src:t.src,video:t.video,prop:t.prop});return o})});
+const TIP=[...Object.keys(ART),'panel','telon','proyector'],LIM={x:[-1,9],z:[-1,10],y:[0,4],rot:[-360,360],w:[.02,9],h:[.02,4],d:[.005,9],lz:[0,1.5]};
+function limpia(c){if(!c||!Array.isArray(c.i))return null;const i=c.i.slice(0,200).filter(o=>o&&typeof o.id==='string'&&/^[\w-]{1,40}$/.test(o.id)&&(BASE.some(b=>b.id===o.id)||items.has(o.id)||(o.n&&TIP.includes(o.tipo)&&!['mosaico','instalacion','cubo'].includes(o.tipo)))).map(o=>{const q={id:o.id,o:o.o?1:0};for(const k in LIM)if(Number.isFinite(o[k]))q[k]=clamp(o[k],...LIM[k]);if(o.montaje==='pared'||o.montaje==='libre')q.montaje=o.montaje;if(Array.isArray(o.a))q.a=o.a.filter(x=>typeof x==='string').slice(0,20);
+  if(o.n){Object.assign(q,{n:1,tipo:o.tipo,titulo:String(o.titulo||'').slice(0,80),artista:String(o.artista||'').slice(0,60),orden:+o.orden||99});if(/^#[0-9a-f]{6}$/i.test(o.color))q.color=o.color;if(!TIP.slice(0,6).includes(o.tipo))delete q.artista;if(/^[\w-]+$/.test(o.asset||''))q.asset=o.asset;if(o.video)q.video=true;if(o.prop>0)q.prop=+o.prop}return q});return{l:[0,1,2].includes(c.l)?c.l:2,g:clamp(+c.g||0,0,100),i}}
+function pon(c){marca();const n=inicial();(c?.i||[]).forEach(o=>{const{o:oc,n:nu,...q}=o,t=n.get(o.id)||{x:3.75,z:4,y:0,rot:0,w:1,h:1,d:.05,montaje:'libre'};n.set(o.id,{...t,...q,oculto:!!oc,deleted:false})});
+ const ch=[...n.keys()].filter(k=>JSON.stringify(n.get(k))!==JSON.stringify(items.get(k)));items=n;sel=null;if(c){$('geni').value=c.g;luz(c.l)}guardar(ch);todo()}
+const mias=()=>db&&!solo?(nube||[]):lee('paseo-composiciones',[]);
+function comps(){const l=mias().slice().sort((a,b)=>(b.t||0)-(a.t||0));$('cl').innerHTML=l.map(c=>`<div class="li"><button data-ab="${esc(c.id)}">${esc(c.nombre)}</button><button data-li="${esc(c.id)}">Copiar link</button><button data-bo="${esc(c.id)}">Borrar</button></div>`).join('')}
+async function guardaComp(nombre,c){const v=mias().find(x=>x.nombre===nombre),o={id:v?.id||nid(),nombre,t:Date.now(),c:JSON.stringify(c)};
+ if(db&&!solo)try{const{id,...q}=o;await db.doc('composiciones/'+id).set(q);return true}catch(e){solo=true;pone('paseo-solo',1);nube=null}
+ const l=lee('paseo-composiciones',[]).filter(x=>x.nombre!==nombre);l.push(o);const ok=pone('paseo-composiciones',l);comps();return ok}
+const abre=c=>{try{return limpia(JSON.parse(c.c))}catch{return null}};
+$('cf').onsubmit=async e=>{e.preventDefault();const n=$('cn').value.trim()||'Composición del '+new Date().toLocaleDateString('es-UY',{day:'numeric',month:'long'})+', '+new Date().toLocaleTimeString('es-UY',{hour:'2-digit',minute:'2-digit'});const ok=await guardaComp(n,saca());$('cn').value='';aviso(ok?'Guardada: '+n+'.':'Este navegador no deja guardar. Copiá el link para no perderla.')};
+let avT;function aviso(x){$('cinfo').textContent=x;clearTimeout(avT);avT=setTimeout(()=>$('cinfo').textContent='Lo que muevas queda guardado y lo encontrás igual cuando vuelvas a abrir.',9000)}
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),de64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+// En el link cada pieza va como una fila corta: id,x,z,y,rot,w,h,d,oculta,luz
+const FILA=['x','z','y','rot','w','h','d','o','lz'];
+const corta=c=>{const f=[],i=[];c.i.forEach(o=>{const b=BASE.find(b=>b.id===o.id);if(b&&(o.montaje??b.montaje)===b.montaje&&JSON.stringify(o.a??b.a)===JSON.stringify(b.a))f.push([o.id,...FILA.map(k=>o[k]??'')].join().replace(/,+$/,''));else i.push(o)});return JSON.stringify({l:c.l,g:c.g,m:c.m,f:f.join(';'),i:i.length?i:undefined})};
+const larga=j=>({...j,i:[...String(j.f||'').split(';').filter(Boolean).map(x=>{const[id,...v]=x.split(','),o={id};FILA.forEach((k,n)=>{if(v[n]!==undefined&&v[n]!=='')o[k]=+v[n]});return o}),...(Array.isArray(j.i)?j.i:[])]});
+async function copia(c,nombre){const i=c.i.filter(o=>!(o.n&&(o.asset||String(o.src||'').startsWith('sesion:')))).map(({src,...o})=>o),u=PUB+'#c='+b64(corta({...c,i,m:nombre||''})),falta=c.i.length-i.length;
+ try{await navigator.clipboard.writeText(u);$('curl').hidden=true;aviso('Link copiado. Quien lo abra ve esta composición.'+(falta?` No incluye ${falta===1?'la obra que cargaste':'las '+falta+' obras que cargaste'} acá.`:''))}catch{$('curl').hidden=false;$('curl').value=u;$('curl').select();aviso('Copiá este link:')}}
+$('clink').onclick=()=>copia(saca(),$('cn').value.trim());
+let bor;$('cl').onclick=async e=>{const d=e.target.dataset,id=d.ab||d.li||d.bo,c=mias().find(x=>x.id===id);if(!c)return;
+ if(d.bo){if(bor!==id){bor=id;e.target.textContent='¿Borrar?';setTimeout(()=>{if(bor===id){bor=0;comps()}},3500);return}bor=0;if(db&&!solo)await db.doc('composiciones/'+id).delete().catch(()=>aviso('No se pudo borrar.'));else{pone('paseo-composiciones',lee('paseo-composiciones',[]).filter(x=>x.id!==id));comps()}return}
+ const k=abre(c);if(!k)return aviso('Esa composición no se pudo leer.');if(d.li)return copia(k,c.nombre);pon(k);aviso('Abriste: '+c.nombre+'. Con Deshacer volvés a lo que tenías.')};
+$('reset').onclick=()=>{pon({l:2,g:30,i:[]});aviso('Volviste a la configuración inicial. Con Deshacer recuperás lo que tenías.')};
+// Link recibido: antes de mostrarlo se guarda lo que la persona ya tenía.
+function recibir(){const m=location.hash.match(/^#c=([\w-]+)$/);if(!m)return;let j,c;try{j=JSON.parse(de64(m[1]));c=limpia(larga(j));if(!c.i.length)c=null}catch{}try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ if(!c)return aviso('El link de la composición está incompleto. Pedí que te lo manden de nuevo.');
+ const n=String(j.m||'').slice(0,50),habia=lee('paseo-exposicion-items',null);if(habia)guardaComp('Lo que tenía antes',saca());pon(c);aviso((n?'Estás viendo: '+n+'.':'Estás viendo una composición compartida.')+(habia?' La tuya quedó guardada como “Lo que tenía antes”.':''))}
+addEventListener('hashchange',()=>{if(!window.claude)recibir()});
 
 // ---------- Altas y archivos
 let paraId=null;const nid=()=>'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),maxO=()=>Math.max(0,...todos().map(t=>t.orden||0));
